@@ -189,13 +189,16 @@ def test_pairwise_record_advances_session(db):
     ranking.update_all_rankings(db)
     result = ranking.start_pairwise_session(db)
     session = models.get_active_pairwise_session(db)
-    # Record a comparison — pick school_a as winner
+    first_pair = (result['school_a']['id'], result['school_b']['id'])
     result2 = ranking.record_comparison(db, session['id'],
                                         result['school_a']['id'],
                                         result['school_b']['id'],
                                         winner_id=result['school_a']['id'])
-    # Should return either another comparison or completion
     assert result2['type'] in ('comparison', 'complete')
+    if result2['type'] == 'comparison':
+        assert result2['comparisons_done'] >= 1
+        second_pair = (result2['school_a']['id'], result2['school_b']['id'])
+        assert second_pair != first_pair
 
 def test_pairwise_session_completes_and_applies_ranks(db):
     seed_module.run(db)
@@ -216,3 +219,6 @@ def test_pairwise_session_completes_and_applies_ranks(db):
     top20 = sorted([s for s in schools if s['rank'] and s['rank'] <= 20],
                    key=lambda x: x['rank'])
     assert len(top20) == 20
+    all_ranks = [s['rank'] for s in schools if s['rank'] is not None]
+    assert len(all_ranks) == 60
+    assert max(all_ranks) == 60

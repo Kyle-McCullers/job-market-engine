@@ -105,7 +105,7 @@ def _apply_pairwise_ranks(db_path: str, ordered_ids: list[int],
     # Shift non-pairwise schools down so their ranks start at 21
     rest = [s for s in all_schools if s['id'] not in pairwise_set]
     rest.sort(key=lambda s: s['composite_score'], reverse=True)
-    for i, s in enumerate(rest, start=21):
+    for i, s in enumerate(rest, start=len(ordered_ids) + 1):
         models.update_school_rank(db_path, s['id'], i, s['composite_score'])
     models.complete_pairwise_session(db_path, session_id)
 
@@ -132,10 +132,10 @@ def resume_pairwise_session(db_path: str) -> dict:
 def record_comparison(db_path: str, session_id: int,
                        a_id: int, b_id: int, winner_id: int) -> dict:
     """Record a comparison result and return the next comparison or completion."""
-    models.save_pairwise_comparison(db_path, session_id, a_id, b_id, winner_id)
     session = models.get_active_pairwise_session(db_path)
     if not session or session['id'] != session_id:
         return {'type': 'complete'}
+    models.save_pairwise_comparison(db_path, session_id, a_id, b_id, winner_id)
     return _get_next(db_path, session_id, session['school_ids'])
 
 
