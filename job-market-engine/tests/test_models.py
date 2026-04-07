@@ -96,7 +96,7 @@ def test_upsert_job_posting(db):
     import seed as seed_module
     seed_module.run(db)
     school = models.get_school_by_name(db, "Harvard Business School")
-    posting_id = models.upsert_job_posting(db,
+    posting_id, is_new = models.upsert_job_posting(db,
         school_id=school['id'],
         url="https://example.com/job/1",
         source="google_sheet",
@@ -106,8 +106,9 @@ def test_upsert_job_posting(db):
         location_state="MA"
     )
     assert posting_id is not None
+    assert is_new is True
     # Upsert same posting again — should not create duplicate
-    posting_id2 = models.upsert_job_posting(db,
+    posting_id2, is_new2 = models.upsert_job_posting(db,
         school_id=school['id'],
         url="https://example.com/job/1",
         source="aom",
@@ -117,6 +118,7 @@ def test_upsert_job_posting(db):
         location_state="MA"
     )
     assert posting_id2 == posting_id
+    assert is_new2 is False
     postings = models.get_job_postings(db, mode='full')
     assert len(postings) == 1
 
@@ -124,7 +126,7 @@ def test_update_posting_status(db):
     import seed as seed_module
     seed_module.run(db)
     school = models.get_school_by_name(db, "Harvard Business School")
-    pid = models.upsert_job_posting(db, school_id=school['id'],
+    pid, _ = models.upsert_job_posting(db, school_id=school['id'],
         url="https://example.com/job/2", source="manual",
         deadline=None, salary_range=None, location_city=None, location_state=None)
     models.update_posting_status(db, pid, 'applying')

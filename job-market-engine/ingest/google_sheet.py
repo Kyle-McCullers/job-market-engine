@@ -1,7 +1,6 @@
 import csv
 import io
 import requests
-import database
 import models
 
 # Manual overrides for common name variations in the community spreadsheet
@@ -66,26 +65,13 @@ def run(db_path: str, sheet_csv_url: str) -> dict:
         city = row.get('City', '').strip() or school['city']
         state = row.get('State', '').strip() or school['state']
 
-        # Check for duplicate before upserting (mirrors upsert dedup logic)
-        conn = database.get_conn(db_path)
-        if deadline:
-            existing = conn.execute(
-                "SELECT id FROM job_postings WHERE school_id=? AND deadline=?",
-                (school['id'], deadline)
-            ).fetchone()
-        else:
-            existing = conn.execute(
-                "SELECT id FROM job_postings WHERE url=?", (url,)
-            ).fetchone() if url else None
-        conn.close()
-
-        models.upsert_job_posting(db_path,
+        _, is_new = models.upsert_job_posting(db_path,
             school_id=school['id'], url=url, source='google_sheet',
             deadline=deadline, salary_range=salary,
             location_city=city, location_state=state)
-        if existing:
-            skipped_dup += 1
-        else:
+        if is_new:
             inserted += 1
+        else:
+            skipped_dup += 1
 
     return {'inserted': inserted, 'skipped_unknown': skipped_unknown, 'skipped_dup': skipped_dup}

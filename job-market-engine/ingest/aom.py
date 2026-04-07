@@ -1,4 +1,3 @@
-import database
 import models
 from ingest.google_sheet import _match_school  # reuse fuzzy matcher
 
@@ -45,9 +44,27 @@ def _scrape_postings(username: str, password: str) -> list[dict]:
             try:
                 page.goto(posting['url'])
                 page.wait_for_load_state('networkidle')
-                content = page.inner_text('body')
-                lines = [l.strip() for l in content.split('\n') if l.strip()]
-                posting['school_name'] = lines[0] if lines else ''
+                # Try to extract institution name using a labeled element
+                institution = ''
+                try:
+                    # Try common AOM patterns for institution name
+                    for selector in [
+                        'dt:has-text("Organization") + dd',
+                        'dt:has-text("Institution") + dd',
+                        'dt:has-text("Employer") + dd',
+                        '.job-organization',
+                        '.employer-name',
+                        'h1',
+                    ]:
+                        el = page.query_selector(selector)
+                        if el:
+                            text = el.inner_text().strip()
+                            if text and len(text) < 150:
+                                institution = text
+                                break
+                except Exception:
+                    pass
+                posting['school_name'] = institution
                 for line in lines:
                     if 'deadline' in line.lower() or 'due' in line.lower():
                         posting['deadline'] = line
@@ -66,10 +83,7 @@ def run(db_path: str, username: str, password: str) -> dict:
         if not school:
             skipped_unknown += 1
             continue
-        conn = database.get_conn(db_path)
-        existing_count = conn.execute("SELECT COUNT(*) FROM job_postings").fetchone()[0]
-        conn.close()
-        models.upsert_job_posting(db_path,
+        _, is_new = models.upsert_job_posting(db_path,
             school_id=school['id'],
             url=p['url'],
             source='aom',
@@ -77,10 +91,7 @@ def run(db_path: str, username: str, password: str) -> dict:
             salary_range=p.get('salary'),
             location_city=p.get('city') or school['city'],
             location_state=p.get('state') or school['state'])
-        conn = database.get_conn(db_path)
-        new_count = conn.execute("SELECT COUNT(*) FROM job_postings").fetchone()[0]
-        conn.close()
-        if new_count > existing_count:
+        if is_new:
             inserted += 1
         else:
             skipped_dup += 1

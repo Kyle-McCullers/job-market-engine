@@ -1,6 +1,5 @@
 import requests
 from bs4 import BeautifulSoup
-import database
 import models
 
 KEYWORDS = [
@@ -43,10 +42,7 @@ def run(db_path: str, website_config: dict) -> dict:
         text = soup.get_text(separator=' ')
         if not _page_has_job(text):
             continue
-        conn = database.get_conn(db_path)
-        existing_count = conn.execute("SELECT COUNT(*) FROM job_postings").fetchone()[0]
-        conn.close()
-        models.upsert_job_posting(db_path,
+        _, is_new = models.upsert_job_posting(db_path,
             school_id=school['id'],
             url=url,
             source='school_website',
@@ -54,9 +50,6 @@ def run(db_path: str, website_config: dict) -> dict:
             salary_range=None,
             location_city=school['city'],
             location_state=school['state'])
-        conn = database.get_conn(db_path)
-        new_count = conn.execute("SELECT COUNT(*) FROM job_postings").fetchone()[0]
-        conn.close()
-        if new_count > existing_count:
+        if is_new:
             inserted += 1
     return {'inserted': inserted, 'errors': errors}

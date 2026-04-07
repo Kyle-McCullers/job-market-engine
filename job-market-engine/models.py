@@ -108,8 +108,8 @@ def upsert_job_posting(db_path: str, *, school_id: int, url: Optional[str],
                        source: str, deadline: Optional[str],
                        salary_range: Optional[str],
                        location_city: Optional[str],
-                       location_state: Optional[str]) -> int:
-    """Insert posting if not duplicate. Returns posting id."""
+                       location_state: Optional[str]) -> tuple[int, bool]:
+    """Insert posting if not duplicate. Returns (posting_id, is_new)."""
     conn = database.get_conn(db_path)
     # Dedup: match on (school_id, deadline) if deadline present, else url
     if deadline:
@@ -130,7 +130,7 @@ def upsert_job_posting(db_path: str, *, school_id: int, url: Optional[str],
         """, (source, pid, source))
         conn.commit()
         conn.close()
-        return pid
+        return (pid, False)
 
     cur = conn.execute("""
         INSERT INTO job_postings
@@ -140,7 +140,7 @@ def upsert_job_posting(db_path: str, *, school_id: int, url: Optional[str],
     pid = cur.lastrowid
     conn.commit()
     conn.close()
-    return pid
+    return (pid, True)
 
 def get_job_postings(db_path: str, mode: str = 'soft') -> list[dict]:
     """mode='soft': top 10 eligible schools only. mode='full': all non-excluded, eligible schools."""

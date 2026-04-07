@@ -77,7 +77,7 @@ def test_api_jobs_full_mode(app_client, db):
 
 def test_api_update_job_status(app_client, db):
     school = models.get_school_by_name(db, "Harvard Business School")
-    pid = models.upsert_job_posting(db, school_id=school['id'],
+    pid, _ = models.upsert_job_posting(db, school_id=school['id'],
         url="https://example.com/job/99", source="manual",
         deadline="2025-11-01", salary_range=None,
         location_city="Boston", location_state="MA")
