@@ -25,8 +25,8 @@
 </div>
 
 <div style="margin-top:16px;color:#64748b;font-size:12px">
-  {{ cities|selectattr('excluded')|list|length }} cities excluded ·
-  {{ cities|selectattr('excluded')|sum(attribute='school_count') }} schools hidden from Full Search
+  {{ cities|selectattr('excluded', 'equalto', 1)|list|length }} cities excluded ·
+  {{ cities|selectattr('excluded', 'equalto', 1)|sum(attribute='school_count') }} schools hidden from Full Search
 </div>
 {% endblock %}
 

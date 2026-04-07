@@ -8,7 +8,7 @@
   </div>
   <div style="display:flex;align-items:center;gap:12px">
     <span style="color:#64748b;font-size:12px">{{ postings|length }} postings{% if last_sync %} · synced {{ last_sync }}{% endif %}</span>
-    <button class="btn btn-secondary" onclick="syncNow()">Sync Now</button>
+    <button class="btn btn-secondary" onclick="syncNow(event)">Sync Now</button>
   </div>
 </div>
 
@@ -54,7 +54,7 @@
 async function updateStatus(id, status) {
   await apiFetch(`/api/jobs/${id}/status`, 'POST', { status });
 }
-async function syncNow() {
+async function syncNow(event) {
   const btn = event.target;
   btn.textContent = 'Syncing...';
   btn.disabled = true;

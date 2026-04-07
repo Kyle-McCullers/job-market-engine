@@ -84,7 +84,8 @@ def test_api_update_job_status(app_client, db):
     resp = app_client.post(f'/api/jobs/{pid}/status', json={'status': 'applying'})
     assert resp.status_code == 200
     postings = models.get_job_postings(db, mode='full')
-    assert postings[0]['status'] == 'applying'
+    posting = next(p for p in postings if p['id'] == pid)
+    assert posting['status'] == 'applying'
 
 # ── Task 10: City Filter ──────────────────────────────────────────────────
 
