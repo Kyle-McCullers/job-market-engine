@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import database
 import models
 import ranking
+import seed as seed_module
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
@@ -171,3 +172,47 @@ def test_update_all_rankings_composite_score_formula(db):
     assert len(schools) == 1
     assert schools[0]['composite_score'] == pytest.approx(7.5)
     assert schools[0]['rank'] == 1
+
+
+# ── Pairwise engine tests ─────────────────────────────────────────────────────
+
+def test_pairwise_session_start_returns_first_comparison(db):
+    seed_module.run(db)
+    ranking.update_all_rankings(db)
+    result = ranking.start_pairwise_session(db)
+    assert result['type'] == 'comparison'
+    assert 'school_a' in result
+    assert 'school_b' in result
+
+def test_pairwise_record_advances_session(db):
+    seed_module.run(db)
+    ranking.update_all_rankings(db)
+    result = ranking.start_pairwise_session(db)
+    session = models.get_active_pairwise_session(db)
+    # Record a comparison — pick school_a as winner
+    result2 = ranking.record_comparison(db, session['id'],
+                                        result['school_a']['id'],
+                                        result['school_b']['id'],
+                                        winner_id=result['school_a']['id'])
+    # Should return either another comparison or completion
+    assert result2['type'] in ('comparison', 'complete')
+
+def test_pairwise_session_completes_and_applies_ranks(db):
+    seed_module.run(db)
+    ranking.update_all_rankings(db)
+    result = ranking.start_pairwise_session(db)
+    session = models.get_active_pairwise_session(db)
+    # Drive the session to completion: always pick school_a as winner
+    for _ in range(200):  # upper bound — merge sort of 20 needs < 100 comparisons
+        if result['type'] == 'complete':
+            break
+        result = ranking.record_comparison(db, session['id'],
+                                           result['school_a']['id'],
+                                           result['school_b']['id'],
+                                           winner_id=result['school_a']['id'])
+    assert result['type'] == 'complete'
+    # Top 20 schools must have ranks 1-20 set
+    schools = models.get_all_schools(db)
+    top20 = sorted([s for s in schools if s['rank'] and s['rank'] <= 20],
+                   key=lambda x: x['rank'])
+    assert len(top20) == 20

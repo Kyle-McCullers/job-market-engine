@@ -58,3 +58,102 @@ def update_all_rankings(db_path: str) -> None:
     # Assign ranks and write back in one transaction via models layer
     updates = [(rank + 1, score, sid) for rank, (sid, score) in enumerate(scored)]
     models.bulk_update_rankings(db_path, updates)
+
+
+class _NeedComparison(Exception):
+    def __init__(self, a_id: int, b_id: int):
+        self.a_id = a_id
+        self.b_id = b_id
+
+
+def _merge(left: list, right: list, memo: dict) -> list:
+    result, i, j = [], 0, 0
+    while i < len(left) and j < len(right):
+        key = (min(left[i], right[j]), max(left[i], right[j]))
+        if key not in memo:
+            raise _NeedComparison(left[i], right[j])
+        if memo[key] == left[i]:
+            result.append(left[i]); i += 1
+        else:
+            result.append(right[j]); j += 1
+    result.extend(left[i:])
+    result.extend(right[j:])
+    return result
+
+
+def _merge_sort(ids: list, memo: dict) -> list:
+    if len(ids) <= 1:
+        return ids
+    mid = len(ids) // 2
+    left = _merge_sort(ids[:mid], memo)
+    right = _merge_sort(ids[mid:], memo)
+    return _merge(left, right, memo)
+
+
+def _build_memo(comparisons: list[dict]) -> dict:
+    return {(min(c['a_id'], c['b_id']), max(c['a_id'], c['b_id'])): c['winner_id']
+            for c in comparisons}
+
+
+def _apply_pairwise_ranks(db_path: str, ordered_ids: list[int],
+                           all_schools: list[dict], session_id: int) -> None:
+    """Apply ranks 1-20 to pairwise-sorted schools, preserve composite-score ranks for rest."""
+    pairwise_set = set(ordered_ids)
+    for rank, school_id in enumerate(ordered_ids, start=1):
+        school = next(s for s in all_schools if s['id'] == school_id)
+        models.update_school_rank(db_path, school_id, rank, school['composite_score'])
+    # Shift non-pairwise schools down so their ranks start at 21
+    rest = [s for s in all_schools if s['id'] not in pairwise_set]
+    rest.sort(key=lambda s: s['composite_score'], reverse=True)
+    for i, s in enumerate(rest, start=21):
+        models.update_school_rank(db_path, s['id'], i, s['composite_score'])
+    models.complete_pairwise_session(db_path, session_id)
+
+
+def start_pairwise_session(db_path: str) -> dict:
+    """Start a new pairwise session on the top 20 schools by composite score.
+    Returns {'type': 'comparison', 'school_a': {...}, 'school_b': {...}, 'session_id': int}
+    or {'type': 'complete'} if only 1 school."""
+    schools = models.get_all_schools(db_path)
+    top20 = sorted(schools, key=lambda s: s['composite_score'], reverse=True)[:20]
+    school_ids = [s['id'] for s in top20]
+    session_id = models.create_pairwise_session(db_path, school_ids)
+    return _get_next(db_path, session_id, school_ids)
+
+
+def resume_pairwise_session(db_path: str) -> dict:
+    """Resume an active session, or return {'type': 'none'} if no active session."""
+    session = models.get_active_pairwise_session(db_path)
+    if not session:
+        return {'type': 'none'}
+    return _get_next(db_path, session['id'], session['school_ids'])
+
+
+def record_comparison(db_path: str, session_id: int,
+                       a_id: int, b_id: int, winner_id: int) -> dict:
+    """Record a comparison result and return the next comparison or completion."""
+    models.save_pairwise_comparison(db_path, session_id, a_id, b_id, winner_id)
+    session = models.get_active_pairwise_session(db_path)
+    if not session or session['id'] != session_id:
+        return {'type': 'complete'}
+    return _get_next(db_path, session_id, session['school_ids'])
+
+
+def _get_next(db_path: str, session_id: int, school_ids: list[int]) -> dict:
+    comparisons = models.get_pairwise_comparisons(db_path, session_id)
+    memo = _build_memo(comparisons)
+    all_schools = models.get_all_schools(db_path)
+    try:
+        ordered = _merge_sort(list(school_ids), memo)
+        _apply_pairwise_ranks(db_path, ordered, all_schools, session_id)
+        return {'type': 'complete'}
+    except _NeedComparison as e:
+        school_a = next(s for s in all_schools if s['id'] == e.a_id)
+        school_b = next(s for s in all_schools if s['id'] == e.b_id)
+        return {
+            'type': 'comparison',
+            'session_id': session_id,
+            'school_a': school_a,
+            'school_b': school_b,
+            'comparisons_done': len(comparisons),
+        }
