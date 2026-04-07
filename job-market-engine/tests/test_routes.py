@@ -52,13 +52,13 @@ def test_api_pairwise_start(app_client, db):
 def test_api_pairwise_record(app_client, db):
     ranking_module.update_all_rankings(db)
     start = app_client.post('/api/pairwise/start').get_json()
-    if start['type'] == 'comparison':
-        resp = app_client.post('/api/pairwise/record', json={
-            'session_id': start['session_id'],
-            'a_id': start['school_a']['id'],
-            'b_id': start['school_b']['id'],
-            'winner_id': start['school_a']['id']
-        })
-        assert resp.status_code == 200
-        data = resp.get_json()
-        assert data['type'] in ('comparison', 'complete')
+    assert start['type'] == 'comparison', f"Expected comparison but got: {start['type']}"
+    resp = app_client.post('/api/pairwise/record', json={
+        'session_id': start['session_id'],
+        'a_id': start['school_a']['id'],
+        'b_id': start['school_b']['id'],
+        'winner_id': start['school_a']['id']
+    })
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert data['type'] in ('comparison', 'complete')

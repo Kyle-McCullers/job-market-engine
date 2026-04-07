@@ -3,9 +3,11 @@ import json
 from flask import Flask, redirect, url_for, render_template, request, jsonify
 import database, models, ranking
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
 def create_app(db_path: str = None) -> Flask:
     if db_path is None:
-        config = json.load(open('config.json'))
+        config = json.load(open(os.path.join(_HERE, 'config.json')))
         db_path = os.path.expanduser(config['db_path'])
     database.init_db(db_path)
 
@@ -61,7 +63,7 @@ def _register_api(app: Flask, db_path: str) -> None:
     @app.route('/api/sync', methods=['POST'])
     def api_sync():
         import sync
-        results = sync.run_sync(db_path, json.load(open('config.json')))
+        results = sync.run_sync(db_path, json.load(open(os.path.join(_HERE, 'config.json'))))
         return jsonify(results)
 
     @app.route('/api/schools/<int:school_id>/criteria', methods=['POST'])
@@ -119,7 +121,7 @@ def _register_api(app: Flask, db_path: str) -> None:
 
 
 if __name__ == '__main__':
-    config = json.load(open('config.json'))
+    config = json.load(open(os.path.join(_HERE, 'config.json')))
     db_path = os.path.expanduser(config['db_path'])
     flask_app = create_app(db_path)
     flask_app.run(port=config.get('port', 5050), debug=False)
