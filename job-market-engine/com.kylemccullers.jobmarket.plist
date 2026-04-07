@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.kylemccullers.jobmarket</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine/venv/bin/python</string>
+    <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine/app.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/jobmarket-flask.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/jobmarket-flask.err</string>
+</dict>
+</plist>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.kylemccullers.jobmarket.sync</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine/venv/bin/python</string>
+    <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine/sync.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/km-home/University of Michigan Dropbox/Kyle McCullers/Job Market Preparation/Ranking Tool/job-market-engine</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>8</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/tmp/jobmarket-sync.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/jobmarket-sync.err</string>
+</dict>
+</plist>
