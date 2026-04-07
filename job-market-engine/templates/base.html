@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job Market Engine</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; min-height: 100vh; }
+    nav { background: #1e293b; border-bottom: 1px solid #334155; padding: 0 24px; display: flex; gap: 4px; align-items: flex-end; }
+    nav a { display: inline-block; padding: 12px 18px; color: #94a3b8; text-decoration: none; font-size: 14px; border-radius: 6px 6px 0 0; }
+    nav a:hover { color: #e2e8f0; background: #0f172a; }
+    nav a.active { color: white; background: #0f172a; border-top: 2px solid #3b82f6; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-secondary { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+    .badge-watching { background: #14532d; color: #86efac; }
+    .badge-applying { background: #1e3a5f; color: #93c5fd; }
+    .badge-submitted { background: #3b0764; color: #d8b4fe; }
+    .badge-interviewing { background: #713f12; color: #fde68a; }
+    .badge-offer { background: #14532d; color: #4ade80; }
+    .badge-rejected { background: #450a0a; color: #fca5a5; }
+    label { color: #94a3b8; font-size: 12px; }
+    input[type=number], select, textarea { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px; padding: 4px 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/ranking" class="{{ 'active' if active_tab == 'ranking' }}">Ranking</a>
+    <a href="/jobs" class="{{ 'active' if active_tab == 'jobs' }}">Job Board</a>
+    <a href="/cities" class="{{ 'active' if active_tab == 'cities' }}">Cities</a>
+    <a href="/tracker" class="{{ 'active' if active_tab == 'tracker' }}">Tracker</a>
+  </nav>
+  <div class="container">
+    {% block content %}{% endblock %}
+  </div>
+  <script src="/static/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
