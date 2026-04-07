@@ -62,3 +62,42 @@ def test_api_pairwise_record(app_client, db):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data['type'] in ('comparison', 'complete')
+
+# ── Task 9: Job Board ─────────────────────────────────────────────────────
+
+def test_api_jobs_soft_mode(app_client, db):
+    resp = app_client.get('/api/jobs?mode=soft')
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert isinstance(data, list)
+
+def test_api_jobs_full_mode(app_client, db):
+    resp = app_client.get('/api/jobs?mode=full')
+    assert resp.status_code == 200
+
+def test_api_update_job_status(app_client, db):
+    school = models.get_school_by_name(db, "Harvard Business School")
+    pid = models.upsert_job_posting(db, school_id=school['id'],
+        url="https://example.com/job/99", source="manual",
+        deadline="2025-11-01", salary_range=None,
+        location_city="Boston", location_state="MA")
+    resp = app_client.post(f'/api/jobs/{pid}/status', json={'status': 'applying'})
+    assert resp.status_code == 200
+    postings = models.get_job_postings(db, mode='full')
+    assert postings[0]['status'] == 'applying'
+
+# ── Task 10: City Filter ──────────────────────────────────────────────────
+
+def test_api_city_toggle(app_client, db):
+    resp = app_client.post('/api/cities/Boston/toggle', json={'excluded': True})
+    assert resp.status_code == 200
+    cities = models.get_cities(db)
+    boston = next(c for c in cities if c['city'] == 'Boston')
+    assert boston['excluded'] == 1
+
+# ── Task 11: Application Tracker ─────────────────────────────────────────
+
+def test_tracker_shows_status_counts(app_client, db):
+    resp = app_client.get('/tracker')
+    assert resp.status_code == 200
+    assert b'Watching' in resp.data or b'watching' in resp.data

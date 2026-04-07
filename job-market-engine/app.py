@@ -101,6 +101,29 @@ def _register_api(app: Flask, db_path: str) -> None:
         ranking.update_all_rankings(db_path)
         return jsonify({'status': 'ok', 'schools': models.get_all_schools(db_path)})
 
+    @app.route('/api/jobs')
+    def api_jobs():
+        mode = request.args.get('mode', 'soft')
+        return jsonify(models.get_job_postings(db_path, mode=mode))
+
+    @app.route('/api/jobs/<int:posting_id>/status', methods=['POST'])
+    def api_job_status(posting_id):
+        data = request.get_json()
+        models.update_posting_status(db_path, posting_id, data['status'])
+        return jsonify({'status': 'ok'})
+
+    @app.route('/api/jobs/<int:posting_id>/notes', methods=['POST'])
+    def api_job_notes(posting_id):
+        data = request.get_json()
+        models.update_posting_notes(db_path, posting_id, data['notes'])
+        return jsonify({'status': 'ok'})
+
+    @app.route('/api/cities/<city>/toggle', methods=['POST'])
+    def api_city_toggle(city):
+        data = request.get_json()
+        models.set_city_excluded(db_path, city, data['excluded'])
+        return jsonify({'status': 'ok'})
+
     @app.route('/api/pairwise/start', methods=['POST'])
     def api_pairwise_start():
         return jsonify(ranking.start_pairwise_session(db_path))

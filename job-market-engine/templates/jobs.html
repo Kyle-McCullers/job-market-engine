@@ -1,3 +1,72 @@
 {% extends 'base.html' %}
 {% set active_tab = 'jobs' %}
-{% block content %}<h2>Job Board</h2>{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+  <div style="display:flex;gap:8px">
+    <a href="/jobs?mode=soft" class="btn {% if mode=='soft' %}btn-primary{% else %}btn-secondary{% endif %}">Soft Launch (Top 10)</a>
+    <a href="/jobs?mode=full" class="btn {% if mode=='full' %}btn-primary{% else %}btn-secondary{% endif %}">Full Search</a>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span style="color:#64748b;font-size:12px">{{ postings|length }} postings{% if last_sync %} · synced {{ last_sync }}{% endif %}</span>
+    <button class="btn btn-secondary" onclick="syncNow()">Sync Now</button>
+  </div>
+</div>
+
+{% if not postings %}
+<div style="text-align:center;padding:60px;color:#64748b">
+  No postings yet. Run a sync or wait for the daily sync to run.
+</div>
+{% else %}
+<div style="display:flex;flex-direction:column;gap:10px">
+  {% for p in postings %}
+  <div style="background:#1e293b;border-radius:8px;padding:16px;
+              border-left:4px solid {% if p.status=='applying' %}#3b82f6{% elif p.status=='submitted' %}#a855f7{% elif p.status=='interviewing' %}#f59e0b{% elif p.status=='offer' %}#22c55e{% else %}#475569{% endif %}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="color:{% if p.school_rank==1 %}#fbbf24{% elif p.school_rank and p.school_rank<=10 %}#94a3b8{% else %}#475569{% endif %};font-weight:700;font-size:12px;min-width:28px">
+          {% if p.school_rank %}#{{ p.school_rank }}{% else %}--{% endif %}
+        </span>
+        <span style="color:#e2e8f0;font-weight:600;font-size:15px">{{ p.school_name }}</span>
+        <select onchange="updateStatus({{ p.id }}, this.value)" style="background:#0f172a;border:none;font-size:11px;color:#94a3b8;cursor:pointer">
+          {% for s in ['watching','applying','submitted','interviewing','offer','rejected'] %}
+          <option value="{{ s }}" {% if p.status==s %}selected{% endif %}>{{ s }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div style="color:{% if p.deadline %}#f97316{% else %}#64748b{% endif %};font-size:12px;white-space:nowrap">
+        {% if p.deadline %}Due {{ p.deadline }}{% else %}No deadline{% endif %}
+      </div>
+    </div>
+    <div style="margin-top:8px;color:#64748b;font-size:12px;display:flex;gap:16px;flex-wrap:wrap">
+      {% if p.location_city %}<span>{{ p.location_city }}, {{ p.location_state }}</span>{% endif %}
+      {% if p.salary_range %}<span>{{ p.salary_range }}</span>{% endif %}
+      <span>via {{ p.source }}</span>
+      {% if p.url %}<a href="{{ p.url }}" target="_blank" style="color:#3b82f6">View posting</a>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function updateStatus(id, status) {
+  await apiFetch(`/api/jobs/${id}/status`, 'POST', { status });
+}
+async function syncNow() {
+  const btn = event.target;
+  btn.textContent = 'Syncing...';
+  btn.disabled = true;
+  try {
+    const result = await apiFetch('/api/sync', 'POST');
+    alert('Sync complete: ' + JSON.stringify(result));
+    location.reload();
+  } catch(e) {
+    alert('Sync failed: ' + e.message);
+    btn.textContent = 'Sync Now';
+    btn.disabled = false;
+  }
+}
+</script>
+{% endblock %}
