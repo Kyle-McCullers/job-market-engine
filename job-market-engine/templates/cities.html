@@ -1,3 +1,39 @@
 {% extends 'base.html' %}
 {% set active_tab = 'cities' %}
-{% block content %}<h2>City Filter</h2>{% endblock %}
+{% block content %}
+<div style="margin-bottom:20px">
+  <h2 style="font-size:20px;margin-bottom:6px">City Filter</h2>
+  <p style="color:#64748b;font-size:13px">Toggle cities off to exclude them from Full Search. Soft Launch (top 10) is unaffected.</p>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+  {% for c in cities %}
+  <label style="display:flex;align-items:center;gap:10px;padding:12px;background:#1e293b;border-radius:8px;cursor:pointer;
+                {% if c.excluded %}opacity:0.5{% endif %}">
+    <input type="checkbox" {% if not c.excluded %}checked{% endif %}
+           onchange="toggleCity('{{ c.city }}', this.checked)"
+           style="accent-color:#3b82f6;width:16px;height:16px">
+    <div>
+      <div style="color:{% if c.excluded %}#475569{% else %}#e2e8f0{% endif %};font-weight:600;
+                  {% if c.excluded %}text-decoration:line-through{% endif %}">
+        {{ c.city }}, {{ c.state }}
+      </div>
+      <div style="color:#64748b;font-size:11px">{{ c.school_count }} school{{ 's' if c.school_count != 1 }}</div>
+    </div>
+  </label>
+  {% endfor %}
+</div>
+
+<div style="margin-top:16px;color:#64748b;font-size:12px">
+  {{ cities|selectattr('excluded')|list|length }} cities excluded ·
+  {{ cities|selectattr('excluded')|sum(attribute='school_count') }} schools hidden from Full Search
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function toggleCity(city, included) {
+  await apiFetch(`/api/cities/${encodeURIComponent(city)}/toggle`, 'POST', { excluded: !included });
+}
+</script>
+{% endblock %}
