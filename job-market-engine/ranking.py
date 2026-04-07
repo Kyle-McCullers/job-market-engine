@@ -3,6 +3,7 @@ ranking.py — Composite score calculation and rank assignment.
 """
 
 import database
+import models
 
 DIMS = ('research_prestige', 'geo_desirability', 'salary_col', 'teaching_load', 'phd_quality')
 
@@ -24,6 +25,8 @@ def update_all_rankings(db_path: str) -> None:
 
     # Fetch weights (row id=1 is guaranteed by init_db)
     w_row = conn.execute("SELECT * FROM criteria_weights WHERE id=1").fetchone()
+    if w_row is None:
+        raise RuntimeError("criteria_weights row missing — run init_db first")
     weights = {d: w_row[d] for d in DIMS}
 
     # Fetch all schools with their criteria (LEFT JOIN so schools without a
@@ -50,11 +53,8 @@ def update_all_rankings(db_path: str) -> None:
     # Sort: descending score, then ascending school_id for ties
     scored.sort(key=lambda x: (-x[1], x[0]))
 
-    # Assign ranks and write back in one transaction
-    updates = [(rank + 1, score, sid) for rank, (sid, score) in enumerate(scored)]
-    conn.executemany(
-        "UPDATE schools SET rank=?, composite_score=? WHERE id=?",
-        updates
-    )
-    conn.commit()
     conn.close()
+
+    # Assign ranks and write back in one transaction via models layer
+    updates = [(rank + 1, score, sid) for rank, (sid, score) in enumerate(scored)]
+    models.bulk_update_rankings(db_path, updates)

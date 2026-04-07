@@ -226,6 +226,19 @@ def save_pairwise_comparison(db_path: str, session_id: int,
     conn.commit()
     conn.close()
 
+def bulk_update_rankings(db_path: str, updates: list[tuple[int, float, int]]) -> None:
+    """Write composite_score and rank for multiple schools in one transaction.
+
+    updates: list of (rank, composite_score, school_id) tuples
+    """
+    conn = database.get_conn(db_path)
+    conn.executemany(
+        "UPDATE schools SET rank=?, composite_score=? WHERE id=?",
+        updates
+    )
+    conn.commit()
+    conn.close()
+
 def complete_pairwise_session(db_path: str, session_id: int) -> None:
     conn = database.get_conn(db_path)
     conn.execute("UPDATE pairwise_sessions SET status='complete' WHERE id=?", (session_id,))

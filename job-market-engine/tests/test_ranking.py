@@ -22,19 +22,6 @@ def insert_school(db_path, name, city="Ann Arbor", state="MI", tier="T1",
     return school_id
 
 
-def insert_criteria(db_path, school_id, research_prestige=None,
-                    geo_desirability=None, salary_col=None,
-                    teaching_load=None, phd_quality=None):
-    conn = database.get_conn(db_path)
-    conn.execute("""
-        INSERT INTO school_criteria
-            (school_id, research_prestige, geo_desirability, salary_col, teaching_load, phd_quality)
-        VALUES (?,?,?,?,?,?)
-    """, (school_id, research_prestige, geo_desirability, salary_col,
-          teaching_load, phd_quality))
-    conn.commit()
-    conn.close()
-
 
 # ── Unit tests for calculate_composite_score ─────────────────────────────────
 
@@ -102,10 +89,10 @@ def test_update_all_rankings_assigns_ranks(db):
     # School A: high scores, School B: low scores
     id_a = insert_school(db, "School A")
     id_b = insert_school(db, "School B")
-    insert_criteria(db, id_a, research_prestige=9, geo_desirability=8,
-                    salary_col=8, teaching_load=7, phd_quality=8)
-    insert_criteria(db, id_b, research_prestige=3, geo_desirability=3,
-                    salary_col=3, teaching_load=3, phd_quality=3)
+    models.update_criteria(db, id_a, research_prestige=9, geo_desirability=8,
+                           salary_col=8, teaching_load=7, phd_quality=8)
+    models.update_criteria(db, id_b, research_prestige=3, geo_desirability=3,
+                           salary_col=3, teaching_load=3, phd_quality=3)
 
     ranking.update_all_rankings(db)
 
@@ -121,8 +108,8 @@ def test_update_all_rankings_tie_breaking(db):
     id_b = insert_school(db, "Beta School")
     # Both get same scores
     for sid in (id_a, id_b):
-        insert_criteria(db, sid, research_prestige=5, geo_desirability=5,
-                        salary_col=5, teaching_load=5, phd_quality=5)
+        models.update_criteria(db, sid, research_prestige=5, geo_desirability=5,
+                               salary_col=5, teaching_load=5, phd_quality=5)
 
     ranking.update_all_rankings(db)
 
@@ -138,8 +125,8 @@ def test_update_all_rankings_null_criteria(db):
     # School with real scores vs school with no criteria entered
     id_real = insert_school(db, "Real School")
     id_null = insert_school(db, "Null School")
-    insert_criteria(db, id_real, research_prestige=5, geo_desirability=5,
-                    salary_col=5, teaching_load=5, phd_quality=5)
+    models.update_criteria(db, id_real, research_prestige=5, geo_desirability=5,
+                           salary_col=5, teaching_load=5, phd_quality=5)
     # id_null has no row in school_criteria at all
 
     ranking.update_all_rankings(db)
@@ -154,9 +141,10 @@ def test_update_all_rankings_null_criteria_row_explicit_nulls(db):
     # School has a criteria row but all values are NULL
     id_real = insert_school(db, "Real School")
     id_null = insert_school(db, "Null School")
-    insert_criteria(db, id_real, research_prestige=7, geo_desirability=7,
-                    salary_col=7, teaching_load=7, phd_quality=7)
-    insert_criteria(db, id_null)  # all None
+    models.update_criteria(db, id_real, research_prestige=7, geo_desirability=7,
+                           salary_col=7, teaching_load=7, phd_quality=7)
+    models.update_criteria(db, id_null, research_prestige=None, geo_desirability=None,
+                           salary_col=None, teaching_load=None, phd_quality=None)
 
     ranking.update_all_rankings(db)
 
@@ -168,9 +156,12 @@ def test_update_all_rankings_null_criteria_row_explicit_nulls(db):
 
 def test_update_all_rankings_composite_score_formula(db):
     sid = insert_school(db, "Formula School")
-    # Use known values to verify formula correctness with default weights (0.40/0.25/0.15/0.10/0.10)
-    insert_criteria(db, sid, research_prestige=10, geo_desirability=8,
-                    salary_col=6, teaching_load=4, phd_quality=2)
+    models.set_criteria_weights(db,
+        research_prestige=0.40, geo_desirability=0.25,
+        salary_col=0.15, teaching_load=0.10, phd_quality=0.10)
+    # Use known values to verify formula correctness with weights (0.40/0.25/0.15/0.10/0.10)
+    models.update_criteria(db, sid, research_prestige=10, geo_desirability=8,
+                           salary_col=6, teaching_load=4, phd_quality=2)
     # Expected: 10*0.40 + 8*0.25 + 6*0.15 + 4*0.10 + 2*0.10
     #         = 4.0 + 2.0 + 0.9 + 0.4 + 0.2 = 7.5
 
