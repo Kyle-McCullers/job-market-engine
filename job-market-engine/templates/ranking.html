@@ -1,3 +1,150 @@
 {% extends 'base.html' %}
 {% set active_tab = 'ranking' %}
-{% block content %}<h2>Ranking Engine</h2>{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+  <h2 style="font-size:20px">Ranking Engine</h2>
+  <button class="btn btn-primary" onclick="recalculate()">Recalculate Rankings</button>
+</div>
+
+<div style="display:flex;gap:24px;align-items:flex-start">
+  <!-- Weight sliders -->
+  <div style="flex:1;background:#1e293b;border-radius:10px;padding:20px">
+    <div style="color:#64748b;font-size:11px;text-transform:uppercase;margin-bottom:16px">Criteria Weights</div>
+    {% set dims = [
+      ('research_prestige', 'Research prestige & qual openness'),
+      ('geo_desirability', 'Geographic desirability'),
+      ('salary_col', 'Salary / cost of living'),
+      ('teaching_load', 'Teaching load'),
+      ('phd_quality', 'PhD program quality')
+    ] %}
+    {% for key, label in dims %}
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <label>{{ label }}</label>
+        <span id="w-{{ key }}" style="color:#93c5fd;font-size:12px">{{ (weights[key]*100)|int }}%</span>
+      </div>
+      <input type="range" min="0" max="100" value="{{ (weights[key]*100)|int }}"
+             id="slider-{{ key }}" oninput="updateSlider('{{ key }}')"
+             style="width:100%;accent-color:#3b82f6">
+    </div>
+    {% endfor %}
+    <div id="weight-warning" style="color:#f97316;font-size:11px;display:none">Weights must sum to 100%</div>
+    <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="saveWeights()">Save Weights</button>
+  </div>
+
+  <!-- Ranked school list -->
+  <div style="flex:1.4">
+    <div style="color:#64748b;font-size:11px;text-transform:uppercase;margin-bottom:12px">
+      School Rankings — click top-20 school to start pairwise tune-up
+    </div>
+    <div id="school-list" style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+      {% for s in schools %}
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1e293b;border-radius:6px;
+                  {% if s.rank and s.rank <= 20 %}cursor:pointer;border-left:3px solid #3b82f6{% else %}border-left:3px solid #334155{% endif %}"
+           {% if s.rank and s.rank <= 20 %}onclick="startPairwise()"{% endif %}>
+        <span style="color:{% if s.rank == 1 %}#fbbf24{% elif s.rank and s.rank <= 10 %}#94a3b8{% else %}#475569{% endif %};font-weight:700;width:28px">
+          {% if s.rank %}#{{ s.rank }}{% else %}--{% endif %}
+        </span>
+        <span style="flex:1;color:#e2e8f0">{{ s.name }}</span>
+        {% if s.carnegie_class %}
+        <span style="padding:1px 6px;background:#1e3a5f;color:#93c5fd;border-radius:4px;font-size:10px;font-weight:700">{{ s.carnegie_class }}</span>
+        {% endif %}
+        <span style="color:#64748b">{{ '%.1f'|format(s.composite_score or 0) }}</span>
+        <span style="color:#475569;font-size:11px">{{ s.city }}, {{ s.state }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Pairwise comparison modal -->
+<div id="pairwise-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center">
+  <div style="background:#1e293b;border-radius:12px;padding:32px;max-width:600px;width:90%;text-align:center">
+    <div style="color:#64748b;font-size:13px;margin-bottom:8px">Which school do you prefer?</div>
+    <div id="pair-progress" style="color:#475569;font-size:11px;margin-bottom:24px"></div>
+    <div style="display:flex;gap:16px">
+      <button id="btn-a" onclick="choosePairwise('a')"
+              style="flex:1;padding:20px;background:#0f172a;border:2px solid #3b82f6;border-radius:8px;color:#e2e8f0;font-size:16px;font-weight:700;cursor:pointer">
+      </button>
+      <button id="btn-b" onclick="choosePairwise('b')"
+              style="flex:1;padding:20px;background:#0f172a;border:2px solid #7c3aed;border-radius:8px;color:#e2e8f0;font-size:16px;font-weight:700;cursor:pointer">
+      </button>
+    </div>
+    <button onclick="closePairwise()" style="margin-top:16px;background:none;border:none;color:#64748b;cursor:pointer;font-size:12px">
+      Save &amp; exit (resume later)
+    </button>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentSession = null;
+
+function updateSlider(key) {
+  const val = document.getElementById('slider-' + key).value;
+  document.getElementById('w-' + key).textContent = val + '%';
+}
+
+async function saveWeights() {
+  const keys = ['research_prestige','geo_desirability','salary_col','teaching_load','phd_quality'];
+  const vals = keys.map(k => parseInt(document.getElementById('slider-' + k).value));
+  const total = vals.reduce((a,b) => a+b, 0);
+  if (total !== 100) {
+    document.getElementById('weight-warning').style.display = 'block';
+    return;
+  }
+  document.getElementById('weight-warning').style.display = 'none';
+  const body = {};
+  keys.forEach((k, i) => body[k] = vals[i] / 100);
+  await apiFetch('/api/criteria-weights', 'POST', body);
+  location.reload();
+}
+
+async function recalculate() {
+  await apiFetch('/api/ranking/recalculate', 'POST');
+  location.reload();
+}
+
+async function startPairwise() {
+  const data = await apiFetch('/api/pairwise/start', 'POST');
+  showPairwise(data);
+}
+
+function showPairwise(data) {
+  if (data.type === 'complete') {
+    alert('Pairwise ranking complete! Rankings updated.');
+    location.reload();
+    return;
+  }
+  currentSession = data;
+  document.getElementById('btn-a').textContent = data.school_a.name;
+  document.getElementById('btn-b').textContent = data.school_b.name;
+  document.getElementById('pair-progress').textContent =
+    data.comparisons_done + ' comparisons done';
+  document.getElementById('pairwise-modal').style.display = 'flex';
+}
+
+async function choosePairwise(choice) {
+  const winner_id = choice === 'a' ? currentSession.school_a.id : currentSession.school_b.id;
+  const data = await apiFetch('/api/pairwise/record', 'POST', {
+    session_id: currentSession.session_id,
+    a_id: currentSession.school_a.id,
+    b_id: currentSession.school_b.id,
+    winner_id
+  });
+  showPairwise(data);
+}
+
+function closePairwise() {
+  document.getElementById('pairwise-modal').style.display = 'none';
+}
+
+// Resume active session on page load if one exists
+apiFetch('/api/pairwise/resume').then(data => {
+  if (data.type === 'comparison') {
+    showPairwise(data);
+  }
+});
+</script>
+{% endblock %}
