@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from typing import Optional
 import database
@@ -166,7 +167,8 @@ def get_job_postings(db_path: str, mode: str = 'soft') -> list[dict]:
     return rows
 
 def update_posting_status(db_path: str, posting_id: int, status: str) -> None:
-    assert status in VALID_STATUSES
+    if status not in VALID_STATUSES:
+        raise ValueError(f"Invalid status {status!r}; must be one of {VALID_STATUSES}")
     conn = database.get_conn(db_path)
     conn.execute("UPDATE job_postings SET status=? WHERE id=?", (status, posting_id))
     conn.commit()
@@ -187,7 +189,6 @@ def get_last_sync_time(db_path: str) -> Optional[str]:
 # ── Pairwise sessions ─────────────────────────────────────────────────────
 
 def create_pairwise_session(db_path: str, school_ids: list[int]) -> int:
-    import json
     conn = database.get_conn(db_path)
     conn.execute("UPDATE pairwise_sessions SET status='cancelled' WHERE status='active'")
     cur = conn.execute(
@@ -200,7 +201,6 @@ def create_pairwise_session(db_path: str, school_ids: list[int]) -> int:
     return sid
 
 def get_active_pairwise_session(db_path: str) -> Optional[dict]:
-    import json
     conn = database.get_conn(db_path)
     row = _row(conn, "SELECT * FROM pairwise_sessions WHERE status='active' ORDER BY id DESC LIMIT 1")
     conn.close()
