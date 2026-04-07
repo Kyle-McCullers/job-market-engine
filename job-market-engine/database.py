@@ -3,7 +3,9 @@ import os
 
 def get_conn(db_path: str) -> sqlite3.Connection:
     db_path = os.path.expanduser(db_path)
-    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    parent = os.path.dirname(db_path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -22,7 +24,8 @@ def init_db(db_path: str) -> None:
             carnegie_class TEXT,
             rank INTEGER,
             composite_score REAL DEFAULT 0.0,
-            city_excluded INTEGER DEFAULT 0
+            city_excluded INTEGER DEFAULT 0,
+            eligible INTEGER DEFAULT 1
         );
 
         CREATE TABLE IF NOT EXISTS school_criteria (
@@ -69,9 +72,9 @@ def init_db(db_path: str) -> None:
         CREATE TABLE IF NOT EXISTS pairwise_comparisons (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             session_id INTEGER NOT NULL REFERENCES pairwise_sessions(id),
-            a_id INTEGER NOT NULL,
-            b_id INTEGER NOT NULL,
-            winner_id INTEGER NOT NULL,
+            a_id INTEGER NOT NULL REFERENCES schools(id),
+            b_id INTEGER NOT NULL REFERENCES schools(id),
+            winner_id INTEGER NOT NULL REFERENCES schools(id),
             UNIQUE(session_id, a_id, b_id)
         );
     """)
