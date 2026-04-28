@@ -14,6 +14,17 @@ def create_app(db_path: str = None) -> Flask:
     app = Flask(__name__)
     app.config['DB_PATH'] = db_path
 
+    @app.context_processor
+    def inject_globals():
+        from datetime import date, timedelta
+        count = len(models.get_job_postings(db_path, mode='full'))
+        soon = (date.today() + timedelta(days=60)).isoformat()
+        return dict(
+            posting_count=count if count else None,
+            last_sync=models.get_last_sync_time(db_path),
+            deadline_soon=soon,
+        )
+
     @app.route('/')
     def index():
         return redirect(url_for('jobs'))
@@ -31,9 +42,7 @@ def create_app(db_path: str = None) -> Flask:
     def jobs():
         mode = request.args.get('mode', 'soft')
         postings = models.get_job_postings(db_path, mode=mode)
-        last_sync = models.get_last_sync_time(db_path)
-        return render_template('jobs.html', postings=postings,
-                               mode=mode, last_sync=last_sync)
+        return render_template('jobs.html', postings=postings, mode=mode)
 
     @app.route('/cities')
     def cities():

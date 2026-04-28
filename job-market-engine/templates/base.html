@@ -1,42 +1,83 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="h-full">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Job Market Engine</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; min-height: 100vh; }
-    nav { background: #1e293b; border-bottom: 1px solid #334155; padding: 0 24px; display: flex; gap: 4px; align-items: flex-end; }
-    nav a { display: inline-block; padding: 12px 18px; color: #94a3b8; text-decoration: none; font-size: 14px; border-radius: 6px 6px 0 0; }
-    nav a:hover { color: #e2e8f0; background: #0f172a; }
-    nav a.active { color: white; background: #0f172a; border-top: 2px solid #3b82f6; }
-    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
-    .btn { padding: 8px 16px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; }
-    .btn-primary { background: #3b82f6; color: white; }
-    .btn-secondary { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
-    .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
-    .badge-watching { background: #14532d; color: #86efac; }
-    .badge-applying { background: #1e3a5f; color: #93c5fd; }
-    .badge-submitted { background: #3b0764; color: #d8b4fe; }
-    .badge-interviewing { background: #713f12; color: #fde68a; }
-    .badge-offer { background: #14532d; color: #4ade80; }
-    .badge-rejected { background: #450a0a; color: #fca5a5; }
-    label { color: #94a3b8; font-size: 12px; }
-    input[type=number], select, textarea { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; border-radius: 4px; padding: 4px 8px; font-size: 13px; }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/flowbite/2.3.0/flowbite.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
 </head>
-<body>
-  <nav>
-    <a href="/ranking" class="{{ 'active' if active_tab == 'ranking' }}">Ranking</a>
-    <a href="/jobs" class="{{ 'active' if active_tab == 'jobs' }}">Job Board</a>
-    <a href="/cities" class="{{ 'active' if active_tab == 'cities' }}">Cities</a>
-    <a href="/tracker" class="{{ 'active' if active_tab == 'tracker' }}">Tracker</a>
-  </nav>
-  <div class="container">
-    {% block content %}{% endblock %}
+<body class="h-full font-sans antialiased bg-slate-950 text-slate-100 flex overflow-hidden">
+
+  <!-- Sidebar -->
+  <aside class="w-[200px] flex-shrink-0 bg-slate-950 border-r border-slate-800 flex flex-col">
+    <div class="px-4 pt-5 pb-4">
+      <div class="text-sm font-bold text-slate-100 tracking-tight">Job Market</div>
+      <div class="text-[10px] text-slate-600 uppercase tracking-widest mt-0.5 font-medium">Fall 2026</div>
+    </div>
+
+    <nav class="flex-1 px-2 space-y-0.5">
+      <a href="/jobs" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors
+        {{ 'bg-slate-800 text-slate-100 font-medium' if active_tab == 'jobs' else 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50' }}">
+        <span>🎯</span>
+        <span>Job Board</span>
+        {% if posting_count %}
+        <span class="ml-auto text-[10px] bg-indigo-600 text-white px-1.5 py-0.5 rounded-full font-bold leading-none">{{ posting_count }}</span>
+        {% endif %}
+      </a>
+      <a href="/ranking" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors
+        {{ 'bg-slate-800 text-slate-100 font-medium' if active_tab == 'ranking' else 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50' }}">
+        <span>🏆</span>
+        <span>Ranking</span>
+      </a>
+      <a href="/cities" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors
+        {{ 'bg-slate-800 text-slate-100 font-medium' if active_tab == 'cities' else 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50' }}">
+        <span>🗺️</span>
+        <span>Cities</span>
+      </a>
+      <a href="/tracker" class="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors
+        {{ 'bg-slate-800 text-slate-100 font-medium' if active_tab == 'tracker' else 'text-slate-500 hover:text-slate-300 hover:bg-slate-800/50' }}">
+        <span>📝</span>
+        <span>Tracker</span>
+      </a>
+    </nav>
+
+    <div class="px-4 py-4 border-t border-slate-800">
+      {% if last_sync %}
+      <div class="text-[11px] text-slate-600 leading-relaxed">
+        Last sync<br>
+        <span class="text-slate-500">{{ last_sync }}</span>
+      </div>
+      {% else %}
+      <div class="text-[11px] text-slate-700">No sync yet</div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="flex-1 flex flex-col overflow-hidden bg-slate-900">
+    <header class="px-6 py-4 border-b border-slate-800 flex items-center justify-between flex-shrink-0">
+      <h1 class="text-[15px] font-semibold text-slate-100">{% block page_title %}{% endblock %}</h1>
+      <div class="flex items-center gap-2">{% block header_actions %}{% endblock %}</div>
+    </header>
+    <main class="flex-1 overflow-y-auto">
+      {% block content %}{% endblock %}
+    </main>
   </div>
+
   <script src="/static/app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/flowbite/2.3.0/flowbite.min.js"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

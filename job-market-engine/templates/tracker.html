@@ -1,72 +1,77 @@
 {% extends 'base.html' %}
 {% set active_tab = 'tracker' %}
+
+{% block page_title %}Tracker{% endblock %}
+
 {% block content %}
-<div style="margin-bottom:20px">
-  <h2 style="font-size:20px">Application Tracker</h2>
-</div>
+<div class="p-6">
 
-<!-- Status summary -->
-<div style="display:flex;gap:10px;margin-bottom:24px">
-  {% for s, label in [('watching','Watching'),('applying','Applying'),('submitted','Submitted'),('interviewing','Interviewing')] %}
-  <div style="padding:12px 20px;background:#1e293b;border-radius:8px;text-align:center;min-width:90px">
-    <div style="font-size:22px;font-weight:700;color:{% if s=='watching' %}#fbbf24{% elif s=='applying' %}#3b82f6{% elif s=='submitted' %}#a855f7{% else %}#22c55e{% endif %}">
-      {{ status_counts.get(s, 0) }}
+  <!-- Stat cards -->
+  <div class="flex gap-3 mb-6">
+    {% for s, label, color in [
+      ('watching',     'Watching',     'text-amber-400'),
+      ('applying',     'Applying',     'text-indigo-400'),
+      ('submitted',    'Submitted',    'text-violet-400'),
+      ('interviewing', 'Interviewing', 'text-orange-400')
+    ] %}
+    <div class="bg-slate-800 border border-slate-700/50 rounded-xl px-5 py-4 text-center min-w-[90px]">
+      <div class="text-2xl font-bold {{ color }}">{{ status_counts.get(s, 0) }}</div>
+      <div class="text-xs text-slate-500 mt-1">{{ label }}</div>
     </div>
-    <div style="color:#64748b;font-size:11px">{{ label }}</div>
-  </div>
-  {% endfor %}
-</div>
-
-{% if not postings %}
-<div style="text-align:center;padding:40px;color:#64748b">No postings tracked yet.</div>
-{% else %}
-<table style="width:100%;border-collapse:collapse;font-size:13px">
-  <thead>
-    <tr style="color:#64748b;font-size:11px;text-transform:uppercase;border-bottom:1px solid #1e293b">
-      <th style="padding:8px;text-align:left">Rank</th>
-      <th style="padding:8px;text-align:left">School</th>
-      <th style="padding:8px;text-align:left">Deadline</th>
-      <th style="padding:8px;text-align:left">Salary</th>
-      <th style="padding:8px;text-align:left">Status</th>
-      <th style="padding:8px;text-align:left">Notes</th>
-      <th style="padding:8px;text-align:left">Link</th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for p in postings %}
-    <tr style="border-bottom:1px solid #1e293b">
-      <td style="padding:10px 8px;color:{% if p.school_rank==1 %}#fbbf24{% elif p.school_rank and p.school_rank<=10 %}#94a3b8{% else %}#64748b{% endif %};font-weight:700">
-        {% if p.school_rank %}#{{ p.school_rank }}{% else %}--{% endif %}
-      </td>
-      <td style="padding:10px 8px;color:#e2e8f0;font-weight:600">{{ p.school_name }}</td>
-      <td style="padding:10px 8px;color:{% if p.deadline %}#94a3b8{% else %}#475569{% endif %}">
-        {{ p.deadline or '--' }}
-      </td>
-      <td style="padding:10px 8px;color:#94a3b8">{{ p.salary_range or '--' }}</td>
-      <td style="padding:10px 8px">
-        <select onchange="updateStatus({{ p.id }}, this.value)"
-                style="background:#0f172a;border:1px solid #334155;color:#94a3b8;border-radius:4px;font-size:12px;padding:2px 6px">
-          {% for s in ['watching','applying','submitted','interviewing','offer','rejected'] %}
-          <option value="{{ s }}" {% if p.status==s %}selected{% endif %}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </td>
-      <td style="padding:10px 8px;color:#64748b;font-style:italic;max-width:200px"
-          id="notes-{{ p.id }}"
-          onclick="editNotes({{ p.id }})"
-          title="Click to edit">
-        {{ p.notes or '--' }}
-      </td>
-      <td style="padding:10px 8px">
-        {% if p.url %}
-        <a href="{{ p.url }}" target="_blank" style="color:#3b82f6;font-size:12px">Link</a>
-        {% endif %}
-      </td>
-    </tr>
     {% endfor %}
-  </tbody>
-</table>
-{% endif %}
+  </div>
+
+  {% if not postings %}
+  <div class="flex items-center justify-center h-48 text-slate-600 text-sm">No postings tracked yet.</div>
+  {% else %}
+  <table class="w-full border-collapse">
+    <thead>
+      <tr>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12">Rk</th>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10">School</th>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-28">Deadline</th>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-36">Salary</th>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-32">Status</th>
+        <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10">Notes</th>
+        <th class="px-4 py-3 border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in postings %}
+      <tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+        <td class="px-4 py-3 text-xs font-bold {{ 'text-indigo-400' if p.school_rank and p.school_rank <= 10 else 'text-slate-600' }}">
+          {% if p.school_rank %}#{{ p.school_rank }}{% else %}—{% endif %}
+        </td>
+        <td class="px-4 py-3 text-sm {{ 'text-slate-100 font-medium' if p.school_rank and p.school_rank <= 10 else 'text-slate-400' }}">
+          {{ p.school_name }}
+        </td>
+        <td class="px-4 py-3 text-xs {{ 'text-orange-400' if p.deadline and p.deadline <= deadline_soon else ('text-slate-400' if p.deadline else 'text-slate-700') }}">
+          {{ p.deadline or '—' }}
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-500">{{ p.salary_range or '—' }}</td>
+        <td class="px-4 py-3">
+          <select onchange="updateStatus({{ p.id }}, this.value)"
+                  class="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1 focus:outline-none focus:border-indigo-500 w-full cursor-pointer">
+            {% for s in ['watching','applying','submitted','interviewing','offer','rejected'] %}
+            <option value="{{ s }}" {{ 'selected' if p.status==s }}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td class="px-4 py-3 text-xs text-slate-500 italic cursor-pointer hover:text-slate-300 transition-colors max-w-[180px] truncate"
+            id="notes-{{ p.id }}"
+            onclick="editNotes({{ p.id }})"
+            title="{{ p.notes or 'Click to add notes' }}">
+          {{ p.notes or '—' }}
+        </td>
+        <td class="px-4 py-3 text-center">
+          {% if p.url %}<a href="{{ p.url }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-sm">↗</a>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
 {% endblock %}
 
 {% block scripts %}

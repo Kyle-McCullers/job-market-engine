@@ -1,51 +1,73 @@
 {% extends 'base.html' %}
 {% set active_tab = 'jobs' %}
-{% block content %}
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
-  <div style="display:flex;gap:8px">
-    <a href="/jobs?mode=soft" class="btn {% if mode=='soft' %}btn-primary{% else %}btn-secondary{% endif %}">Soft Launch (Top 10)</a>
-    <a href="/jobs?mode=full" class="btn {% if mode=='full' %}btn-primary{% else %}btn-secondary{% endif %}">Full Search</a>
-  </div>
-  <div style="display:flex;align-items:center;gap:12px">
-    <span style="color:#64748b;font-size:12px">{{ postings|length }} postings{% if last_sync %} · synced {{ last_sync }}{% endif %}</span>
-    <button class="btn btn-secondary" onclick="syncNow(event)">Sync Now</button>
-  </div>
-</div>
 
+{% block page_title %}Job Board{% endblock %}
+
+{% block header_actions %}
+<div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
+  <a href="/jobs?mode=soft"
+     class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ 'bg-indigo-600 text-white' if mode=='soft' else 'text-slate-400 hover:text-slate-200' }}">
+    Soft Launch
+  </a>
+  <a href="/jobs?mode=full"
+     class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ 'bg-indigo-600 text-white' if mode=='full' else 'text-slate-400 hover:text-slate-200' }}">
+    Full Search
+  </a>
+</div>
+<button onclick="syncNow(event)"
+        class="px-3 py-1.5 bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-200 text-xs font-semibold rounded-md transition-colors">
+  ↻ Sync
+</button>
+<span class="text-slate-600 text-xs">{{ postings|length }} posting{{ 's' if postings|length != 1 }}</span>
+{% endblock %}
+
+{% block content %}
 {% if not postings %}
-<div style="text-align:center;padding:60px;color:#64748b">
-  No postings yet. Run a sync or wait for the daily sync to run.
+<div class="flex items-center justify-center h-64 text-slate-600 text-sm">
+  No postings yet — run a sync or wait for the 8am daily sync.
 </div>
 {% else %}
-<div style="display:flex;flex-direction:column;gap:10px">
-  {% for p in postings %}
-  <div style="background:#1e293b;border-radius:8px;padding:16px;
-              border-left:4px solid {% if p.status=='applying' %}#3b82f6{% elif p.status=='submitted' %}#a855f7{% elif p.status=='interviewing' %}#f59e0b{% elif p.status=='offer' %}#22c55e{% else %}#475569{% endif %}">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-      <div style="display:flex;align-items:center;gap:10px">
-        <span style="color:{% if p.school_rank==1 %}#fbbf24{% elif p.school_rank and p.school_rank<=10 %}#94a3b8{% else %}#475569{% endif %};font-weight:700;font-size:12px;min-width:28px">
-          {% if p.school_rank %}#{{ p.school_rank }}{% else %}--{% endif %}
-        </span>
-        <span style="color:#e2e8f0;font-weight:600;font-size:15px">{{ p.school_name }}</span>
-        <select onchange="updateStatus({{ p.id }}, this.value)" style="background:#0f172a;border:none;font-size:11px;color:#94a3b8;cursor:pointer">
+<table class="w-full border-collapse">
+  <thead>
+    <tr>
+      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12">Rk</th>
+      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10">School</th>
+      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-20">Source</th>
+      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-28">Deadline</th>
+      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-32">Status</th>
+      <th class="px-4 py-3 border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12"></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for p in postings %}
+    <tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+      <td class="px-4 py-3 text-xs font-bold {{ 'text-indigo-400' if p.school_rank and p.school_rank <= 10 else 'text-slate-600' }}">
+        {% if p.school_rank %}#{{ p.school_rank }}{% else %}—{% endif %}
+      </td>
+      <td class="px-4 py-3 text-sm {{ 'text-slate-100 font-medium' if p.school_rank and p.school_rank <= 10 else 'text-slate-400' }}">
+        {{ p.school_name }}
+      </td>
+      <td class="px-4 py-3">
+        <span class="inline-block bg-slate-800 text-slate-500 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded">{{ p.source }}</span>
+      </td>
+      <td class="px-4 py-3 text-xs {{ 'text-orange-400' if p.deadline and p.deadline <= deadline_soon else ('text-slate-400' if p.deadline else 'text-slate-700') }}">
+        {{ p.deadline or '—' }}
+      </td>
+      <td class="px-4 py-3">
+        <select onchange="updateStatus({{ p.id }}, this.value)"
+                class="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1 focus:outline-none focus:border-indigo-500 w-full cursor-pointer">
           {% for s in ['watching','applying','submitted','interviewing','offer','rejected'] %}
-          <option value="{{ s }}" {% if p.status==s %}selected{% endif %}>{{ s }}</option>
+          <option value="{{ s }}" {{ 'selected' if p.status==s }}>{{ s }}</option>
           {% endfor %}
         </select>
-      </div>
-      <div style="color:{% if p.deadline %}#f97316{% else %}#64748b{% endif %};font-size:12px;white-space:nowrap">
-        {% if p.deadline %}Due {{ p.deadline }}{% else %}No deadline{% endif %}
-      </div>
-    </div>
-    <div style="margin-top:8px;color:#64748b;font-size:12px;display:flex;gap:16px;flex-wrap:wrap">
-      {% if p.location_city %}<span>{{ p.location_city }}, {{ p.location_state }}</span>{% endif %}
-      {% if p.salary_range %}<span>{{ p.salary_range }}</span>{% endif %}
-      <span>via {{ p.source }}</span>
-      {% if p.url %}<a href="{{ p.url }}" target="_blank" style="color:#3b82f6">View posting</a>{% endif %}
-    </div>
-  </div>
-  {% endfor %}
-</div>
+      </td>
+      <td class="px-4 py-3 text-center">
+        {% if p.url %}<a href="{{ p.url }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-sm">↗</a>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
 {% endif %}
 {% endblock %}
 
@@ -64,7 +86,7 @@ async function syncNow(event) {
     location.reload();
   } catch(e) {
     alert('Sync failed: ' + e.message);
-    btn.textContent = 'Sync Now';
+    btn.textContent = '↻ Sync';
     btn.disabled = false;
   }
 }
