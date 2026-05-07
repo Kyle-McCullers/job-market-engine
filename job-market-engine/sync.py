@@ -22,6 +22,9 @@ def run_sync(db_path: str, config: dict) -> dict:
     results = {}
     results['google_sheet'] = google_sheet.run(
         db_path, config['google_sheet_csv_url'])
+    if config.get('jobs_wiki_csv_url'):
+        results['jobs_wiki'] = google_sheet.run_wiki(
+            db_path, config['jobs_wiki_csv_url'], config['jobs_wiki_sheet_url'])
     results['school_websites'] = school_websites.run(
         db_path, config.get('school_websites', {}))
     username = config.get('aom_username') or os.getenv('AOM_USERNAME', '')
