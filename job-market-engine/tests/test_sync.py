@@ -9,6 +9,7 @@ def test_sync_returns_counts(db):
     seed_module.run(db)
     config = {
         'google_sheet_csv_url': 'https://fake.com/sheet.csv',
+        'google_sheet_url': 'https://fake.com/sheet',
         'school_websites': {},
         'aom_username': 'u',
         'aom_password': 'p',

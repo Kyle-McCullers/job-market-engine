@@ -59,7 +59,7 @@ def _parse_mdY(raw: str):
     return None
 
 
-def run_wiki(db_path: str, csv_url: str, sheet_url: str) -> dict:
+def run(db_path: str, csv_url: str, sheet_url: str) -> dict:
     """Ingest the community jobs-wiki sheet.
 
     Columns: rio, Post Date, University, Rank, Start Date, TT-NTT-PostDoc,
@@ -104,33 +104,3 @@ def run_wiki(db_path: str, csv_url: str, sheet_url: str) -> dict:
             'skipped_dup': skipped_dup, 'skipped_expired': skipped_expired}
 
 
-def run(db_path: str, sheet_csv_url: str) -> dict:
-    resp = requests.get(sheet_csv_url)
-    resp.raise_for_status()
-    reader = csv.DictReader(io.StringIO(resp.text))
-    inserted = skipped_unknown = skipped_dup = 0
-
-    for row in reader:
-        institution = row.get('Institution', '').strip()
-        if not institution:
-            continue
-        school = _match_school(db_path, institution)
-        if not school:
-            skipped_unknown += 1
-            continue
-        deadline = row.get('Deadline', '').strip() or None
-        salary = row.get('Salary', '').strip() or None
-        url = row.get('URL', '').strip() or None
-        city = row.get('City', '').strip() or school['city']
-        state = row.get('State', '').strip() or school['state']
-
-        _, is_new = models.upsert_job_posting(db_path,
-            school_id=school['id'], url=url, source='google_sheet',
-            deadline=deadline, salary_range=salary,
-            location_city=city, location_state=state)
-        if is_new:
-            inserted += 1
-        else:
-            skipped_dup += 1
-
-    return {'inserted': inserted, 'skipped_unknown': skipped_unknown, 'skipped_dup': skipped_dup}
