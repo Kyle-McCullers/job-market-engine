@@ -2,5 +2,7 @@
   "port": 5050,
   "db_path": "~/Dropbox/job-market/rankings.db",
   "google_sheet_csv_url": "https://docs.google.com/spreadsheets/d/14NRJYdqDCN3GgjkbKri2dVjBAghGa3QoiYIl2Y1pLDk/export?format=csv&gid=0",
-  "school_websites": {}
+  "school_websites": {
+    "Stanford Graduate School of Business": "https://www.gsb.stanford.edu/jobs/faculty-positions/organizational-behavior"
+  }
 }
