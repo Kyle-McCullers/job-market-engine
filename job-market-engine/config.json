@@ -1,9 +1,8 @@
 {
   "port": 5050,
   "db_path": "~/Dropbox/job-market/rankings.db",
-  "google_sheet_csv_url": "https://docs.google.com/spreadsheets/d/14NRJYdqDCN3GgjkbKri2dVjBAghGa3QoiYIl2Y1pLDk/export?format=csv&gid=0",
-  "jobs_wiki_csv_url": "https://docs.google.com/spreadsheets/d/1_GJuEMKVgGc6qq3IflXVtq4miDR-p4sQYHQYhHwNveQ/export?format=csv&gid=1242106999",
-  "jobs_wiki_sheet_url": "https://docs.google.com/spreadsheets/d/1_GJuEMKVgGc6qq3IflXVtq4miDR-p4sQYHQYhHwNveQ/edit?gid=1242106999",
+  "google_sheet_csv_url": "https://docs.google.com/spreadsheets/d/1_GJuEMKVgGc6qq3IflXVtq4miDR-p4sQYHQYhHwNveQ/export?format=csv&gid=1242106999",
+  "google_sheet_url": "https://docs.google.com/spreadsheets/d/1_GJuEMKVgGc6qq3IflXVtq4miDR-p4sQYHQYhHwNveQ/edit?gid=1242106999",
   "school_websites": {
     "Stanford Graduate School of Business": "https://www.gsb.stanford.edu/jobs/faculty-positions/organizational-behavior"
   }

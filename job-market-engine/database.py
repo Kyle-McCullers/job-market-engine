@@ -50,14 +50,22 @@ def init_db(db_path: str) -> None:
 
         CREATE TABLE IF NOT EXISTS job_postings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            school_id INTEGER NOT NULL REFERENCES schools(id),
+            school_id INTEGER REFERENCES schools(id),
+            raw_school_name TEXT,
             url TEXT,
+            apply_link TEXT,
             source TEXT NOT NULL,
+            post_date TEXT,
             deadline TEXT,
             salary_range TEXT,
             location_city TEXT,
             location_state TEXT,
+            rank_level TEXT,
+            area TEXT,
+            region TEXT,
             status TEXT DEFAULT 'watching',
+            triage_decision TEXT DEFAULT 'needs_decision',
+            removed_from_source INTEGER DEFAULT 0,
             notes TEXT DEFAULT '',
             first_seen TEXT DEFAULT (date('now'))
         );
@@ -78,5 +86,66 @@ def init_db(db_path: str) -> None:
             UNIQUE(session_id, a_id, b_id)
         );
     """)
+    _migrate_job_postings(conn)
     conn.commit()
     conn.close()
+
+
+def _migrate_job_postings(conn: sqlite3.Connection) -> None:
+    """Bring an older job_postings table up to current schema.
+
+    - Adds missing columns (raw_school_name, apply_link, post_date, rank_level,
+      area, region, triage_decision) via ALTER TABLE.
+    - Rebuilds the table if school_id is still NOT NULL.
+    """
+    info = conn.execute("PRAGMA table_info(job_postings)").fetchall()
+    cols = {r[1] for r in info}
+    add_cols = [
+        ('raw_school_name', "TEXT"),
+        ('apply_link', "TEXT"),
+        ('post_date', "TEXT"),
+        ('rank_level', "TEXT"),
+        ('area', "TEXT"),
+        ('region', "TEXT"),
+        ('triage_decision', "TEXT DEFAULT 'needs_decision'"),
+        ('removed_from_source', "INTEGER DEFAULT 0"),
+    ]
+    for name, spec in add_cols:
+        if name not in cols:
+            conn.execute(f"ALTER TABLE job_postings ADD COLUMN {name} {spec}")
+
+    info = conn.execute("PRAGMA table_info(job_postings)").fetchall()
+    school_id_col = next(r for r in info if r[1] == 'school_id')
+    if school_id_col[3] == 1:  # notnull flag
+        conn.executescript("""
+            CREATE TABLE job_postings_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                school_id INTEGER REFERENCES schools(id),
+                raw_school_name TEXT,
+                url TEXT,
+                apply_link TEXT,
+                source TEXT NOT NULL,
+                post_date TEXT,
+                deadline TEXT,
+                salary_range TEXT,
+                location_city TEXT,
+                location_state TEXT,
+                rank_level TEXT,
+                area TEXT,
+                region TEXT,
+                status TEXT DEFAULT 'watching',
+                triage_decision TEXT DEFAULT 'needs_decision',
+                notes TEXT DEFAULT '',
+                first_seen TEXT DEFAULT (date('now'))
+            );
+            INSERT INTO job_postings_new
+                (id, school_id, raw_school_name, url, apply_link, source,
+                 post_date, deadline, salary_range, location_city, location_state,
+                 rank_level, area, region, status, triage_decision, notes, first_seen)
+            SELECT id, school_id, raw_school_name, url, apply_link, source,
+                   post_date, deadline, salary_range, location_city, location_state,
+                   rank_level, area, region, status, triage_decision, notes, first_seen
+            FROM job_postings;
+            DROP TABLE job_postings;
+            ALTER TABLE job_postings_new RENAME TO job_postings;
+        """)

@@ -1,0 +1,16 @@
+# macOS
+.DS_Store
+
+# Internal scratch (Claude Code brainstorm workspace)
+.superpowers/
+
+# Python
+venv/
+*.pyc
+__pycache__/
+
+# Local config / secrets
+.env
+
+# Local DB (per-user data)
+*.db

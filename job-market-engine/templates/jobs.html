@@ -4,77 +4,150 @@
 {% block page_title %}Job Board{% endblock %}
 
 {% block header_actions %}
-<div class="flex items-center gap-1 bg-slate-800 p-1 rounded-lg">
-  <a href="/jobs?mode=soft"
-     class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ 'bg-indigo-600 text-white' if mode=='soft' else 'text-slate-400 hover:text-slate-200' }}">
-    Soft Launch
-  </a>
-  <a href="/jobs?mode=full"
-     class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ 'bg-indigo-600 text-white' if mode=='full' else 'text-slate-400 hover:text-slate-200' }}">
-    Full Search
-  </a>
-</div>
 <button onclick="syncNow(event)"
         class="px-3 py-1.5 bg-slate-800 border border-slate-700 text-slate-400 hover:text-slate-200 text-xs font-semibold rounded-md transition-colors">
   ↻ Sync
 </button>
-<span class="text-slate-600 text-xs">{{ postings|length }} posting{{ 's' if postings|length != 1 }}</span>
+<span class="text-slate-600 text-xs">{{ total }} total</span>
 {% endblock %}
 
 {% block content %}
-{% if not postings %}
+
+{# ─── Reusable table macro (defined first so it can be called below) ── #}
+{% macro render_table(rows, show_triage) %}
+<table class="w-full border-collapse">
+  <thead>
+    <tr class="text-[10px] font-semibold text-slate-600 uppercase tracking-wider bg-slate-900/50">
+      <th class="px-4 py-2 text-left w-10">Rk</th>
+      <th class="px-4 py-2 text-left">School</th>
+      <th class="px-4 py-2 text-left w-24">Rank</th>
+      <th class="px-4 py-2 text-left w-40">Area</th>
+      <th class="px-4 py-2 text-left w-24">Region</th>
+      <th class="px-4 py-2 text-left w-24">Deadline</th>
+      <th class="px-4 py-2 text-left w-32">Salary</th>
+      <th class="px-4 py-2 text-center w-8">↗</th>
+      {% if show_triage %}<th class="px-4 py-2 text-right w-[290px]">Triage</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+  {% for p in rows %}
+    <tr class="border-t border-slate-800/50 hover:bg-slate-800/30 transition-colors align-top">
+      <td class="px-4 py-2.5 text-xs font-bold {{ 'text-indigo-400' if p.school_rank and p.school_rank <= 10 else 'text-slate-600' }}">
+        {% if p.school_rank %}#{{ p.school_rank }}{% else %}—{% endif %}
+      </td>
+      <td class="px-4 py-2.5 text-sm {{ 'text-slate-100 font-medium' if p.school_rank and p.school_rank <= 10 else 'text-slate-300' }}">
+        {{ p.school_name }}
+        {% if not p.school_id %}<span class="ml-1 text-[9px] uppercase tracking-wide text-slate-600">unmatched</span>{% endif %}
+        {% if p.removed_from_source %}<span class="ml-1 text-[9px] uppercase tracking-wide text-rose-500 bg-rose-950/40 px-1 py-0.5 rounded" title="This row no longer appears in the Sheet">removed</span>{% endif %}
+      </td>
+      <td class="px-4 py-2.5 text-xs text-slate-400">{{ p.rank_level or '—' }}</td>
+      <td class="px-4 py-2.5 text-xs text-slate-400">{{ p.area or '—' }}</td>
+      <td class="px-4 py-2.5 text-xs text-slate-500">{{ p.region or '—' }}</td>
+      <td class="px-4 py-2.5 text-xs {{ 'text-orange-400 font-semibold' if p.deadline and p.deadline <= deadline_soon else ('text-slate-400' if p.deadline else 'text-slate-700') }}">
+        {{ p.deadline or '—' }}
+      </td>
+      <td class="px-4 py-2.5 text-xs text-slate-500">{{ p.salary_range or '—' }}</td>
+      <td class="px-4 py-2.5 text-center">
+        {% if p.apply_link %}<a href="{{ p.apply_link }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-sm" title="{{ p.apply_link }}">↗</a>
+        {% elif p.url %}<a href="{{ p.url }}" target="_blank" class="text-slate-600 hover:text-slate-400 text-sm" title="Sheet">↗</a>
+        {% endif %}
+      </td>
+      {% if show_triage %}
+      <td class="px-4 py-2.5 text-right">
+        <div class="inline-flex gap-1" data-posting-id="{{ p.id }}">
+          {% set buttons = [
+            ('applying',  'Apply',     'emerald'),
+            ('strategic', 'Strategic', 'indigo'),
+            ('maybe',     'Maybe',     'amber'),
+            ('skip',      'Skip',      'slate'),
+          ] %}
+          {% for val, label, color in buttons %}
+          <button onclick="setTriage({{ p.id }}, '{{ val }}', this)"
+                  data-triage-val="{{ val }}"
+                  class="triage-btn px-2 py-1 text-[10px] font-semibold rounded transition-colors
+                  {% if p.triage_decision == val %}
+                    bg-{{ color }}-600 text-white
+                  {% else %}
+                    bg-slate-800 text-slate-500 hover:bg-{{ color }}-600/30 hover:text-{{ color }}-300
+                  {% endif %}">
+            {{ label }}
+          </button>
+          {% endfor %}
+        </div>
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{% if total == 0 %}
 <div class="flex items-center justify-center h-64 text-slate-600 text-sm">
   No postings yet — run a sync or wait for the 8am daily sync.
 </div>
 {% else %}
-<table class="w-full border-collapse">
-  <thead>
-    <tr>
-      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12">Rk</th>
-      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10">School</th>
-      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-20">Source</th>
-      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-28">Deadline</th>
-      <th class="px-4 py-3 text-left text-[10px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-32">Status</th>
-      <th class="px-4 py-3 border-b border-slate-800 bg-slate-900 sticky top-0 z-10 w-12"></th>
-    </tr>
-  </thead>
-  <tbody>
-    {% for p in postings %}
-    <tr class="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
-      <td class="px-4 py-3 text-xs font-bold {{ 'text-indigo-400' if p.school_rank and p.school_rank <= 10 else 'text-slate-600' }}">
-        {% if p.school_rank %}#{{ p.school_rank }}{% else %}—{% endif %}
-      </td>
-      <td class="px-4 py-3 text-sm {{ 'text-slate-100 font-medium' if p.school_rank and p.school_rank <= 10 else 'text-slate-400' }}">
-        {{ p.school_name }}
-      </td>
-      <td class="px-4 py-3">
-        <span class="inline-block bg-slate-800 text-slate-500 text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded">{{ p.source }}</span>
-      </td>
-      <td class="px-4 py-3 text-xs {{ 'text-orange-400' if p.deadline and p.deadline <= deadline_soon else ('text-slate-400' if p.deadline else 'text-slate-700') }}">
-        {{ p.deadline or '—' }}
-      </td>
-      <td class="px-4 py-3">
-        <select onchange="updateStatus({{ p.id }}, this.value)"
-                class="bg-slate-800 border border-slate-700 text-slate-300 text-xs rounded px-2 py-1 focus:outline-none focus:border-indigo-500 w-full cursor-pointer">
-          {% for s in ['watching','applying','submitted','interviewing','offer','rejected'] %}
-          <option value="{{ s }}" {{ 'selected' if p.status==s }}>{{ s }}</option>
-          {% endfor %}
-        </select>
-      </td>
-      <td class="px-4 py-3 text-center">
-        {% if p.url %}<a href="{{ p.url }}" target="_blank" class="text-indigo-400 hover:text-indigo-300 text-sm">↗</a>{% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+
+{# ─── Triage Queue ───────────────────────────────────────────── #}
+<section class="border-b border-slate-800">
+  <div class="px-6 py-4 flex items-baseline justify-between">
+    <h2 class="text-sm font-bold text-slate-100 uppercase tracking-wider">Triage Queue</h2>
+    <span class="text-xs text-slate-500">{{ groups.needs_decision|length }} awaiting decision</span>
+  </div>
+  {% if groups.needs_decision %}
+    {{ render_table(groups.needs_decision, show_triage=True) }}
+  {% else %}
+    <div class="px-6 pb-6 text-sm text-slate-600 italic">All caught up — nothing to triage.</div>
+  {% endif %}
+</section>
+
+{# ─── Decided Sections ──────────────────────────────────────── #}
+{% set section_meta = [
+  ('applying',  'Applying',  'emerald',  '✍️'),
+  ('strategic', 'Strategic', 'indigo',   '🎯'),
+  ('maybe',     'Maybe',     'amber',    '🤔'),
+  ('skip',      'Skipped',   'slate',    '⊘'),
+] %}
+
+{% for key, label, color, icon in section_meta %}
+{% set items = groups[key] %}
+<details {% if key in ('applying','strategic') and items %}open{% endif %} class="border-b border-slate-800 group">
+  <summary class="px-6 py-3 flex items-center gap-3 cursor-pointer hover:bg-slate-800/30 list-none">
+    <span class="text-slate-600 text-xs group-open:rotate-90 transition-transform inline-block w-3">▶</span>
+    <span>{{ icon }}</span>
+    <span class="text-sm font-semibold text-slate-200">{{ label }}</span>
+    <span class="text-xs text-slate-500">{{ items|length }}</span>
+  </summary>
+  {% if items %}
+    {{ render_table(items, show_triage=True) }}
+  {% endif %}
+</details>
+{% endfor %}
+
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-async function updateStatus(id, status) {
-  await apiFetch(`/api/jobs/${id}/status`, 'POST', { status });
+async function setTriage(id, decision, btn) {
+  const group = btn.parentElement;
+  group.querySelectorAll('.triage-btn').forEach(b => {
+    b.className = b.className
+      .replace(/bg-(emerald|indigo|amber|slate)-600 text-white/g,
+               'bg-slate-800 text-slate-500')
+      .replace(/bg-slate-800 text-slate-500/g, function(m) {
+        return b === btn ? `bg-${colorFor(decision)}-600 text-white` : m;
+      });
+  });
+  try {
+    await apiFetch(`/api/jobs/${id}/triage`, 'POST', { decision });
+    setTimeout(() => location.reload(), 200);
+  } catch(e) {
+    alert('Failed: ' + e.message);
+  }
+}
+function colorFor(d) {
+  return {applying:'emerald', strategic:'indigo', maybe:'amber', skip:'slate'}[d] || 'slate';
 }
 async function syncNow(event) {
   const btn = event.target;

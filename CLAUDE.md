@@ -2,41 +2,79 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project Overview
+## What This Repo Is
 
-A standalone, client-side business school preference ranking tool built for Kyle McCullers' academic job market preparation. Uses pairwise comparisons (merge sort algorithm) to generate a personalized ranking of ~60 business schools.
+Two things live here:
 
-## Running the Tool
+1. **Legacy HTML ranker** — standalone client-side pairwise comparison tools (the `*.html` files at the root). No build process; open directly in browser.
 
-No build process — open any `.html` file directly in a browser. No dependencies, no server required.
+2. **Job Market Ranking Engine** (`job-market-engine/`) — a Flask+SQLite local web app currently under active construction. This is the main active project.
 
-## File Versions
+---
 
-There are multiple HTML file iterations representing different versions:
+## Job Market Ranking Engine
 
-- `business_school_ranker.html` — Basic version: ranks all 60 schools in a single continuous flow
-- `business_school_ranker_enhanced.html` — Advanced version with pre-filtering by location (US/Europe) and tier (Elite/Top/Strong/Solid), plus region-color-coded cards and multi-tier sequential ranking
-- `business_school_ranker_filtered.html` — Intermediate version between the two above
-- `*_1.html` files — Earlier backup variants
+### Purpose
+Maintains a persistent, personalized ranking of 60 business schools and surfaces academic job postings sorted by that ranking as they appear. Kyle applies to his top-10-ranked schools in fall 2026 (soft launch), expanding to full list if needed.
 
-The enhanced version is the most feature-complete.
+### Running It
+```bash
+cd job-market-engine
+source venv/bin/activate
+python app.py          # starts Flask at localhost:5050
+python seed.py         # one-time: seeds 60 schools into DB
+python sync.py         # manual sync (also runs daily via LaunchAgent)
+pytest tests/ -v       # run all tests
+```
 
-## Architecture
+### Architecture
+- **`database.py`** — `get_conn()` + `init_db()`. All 6 tables defined here. Only place with SQL DDL.
+- **`models.py`** — All DB read/write. No SQL outside this file. No ORM.
+- **`ranking.py`** — Composite score math + memoized merge sort pairwise engine.
+- **`sync.py`** — Orchestrates daily ingestion from 3 sources; sends macOS notification.
+- **`ingest/google_sheet.py`** — CSV fetch + fuzzy school name matching.
+- **`ingest/school_websites.py`** — BeautifulSoup scraper with keyword detection.
+- **`ingest/aom.py`** — Playwright AOM login + full job board scrape.
+- **`app.py`** — Flask factory (`create_app(db_path)`). All routes registered here.
+- **`templates/`** — Jinja2 templates extending `base.html` (dark theme nav shell).
+- **`seed/schools.py`** — 60 schools as JSON. Source of truth for school data.
 
-Each file is fully self-contained (HTML + CSS + JS in one file). The core pattern across all versions:
+### Database
+Lives at `~/Dropbox/job-market/rankings.db` (Dropbox auto-backup). Schema: `schools`, `school_criteria`, `criteria_weights`, `job_postings`, `pairwise_sessions`, `pairwise_comparisons`.
 
-**Data layer**: An array of school objects with metadata (name, location, tier, region, rank number). The enhanced version adds `tier` and `region` fields for filtering.
+### Key Domain Rules
+- **Michigan Ross (`eligible=0`)** — Kyle cannot apply there (PhD institution). Both job board modes filter `eligible=1` only.
+- **`eligible` field** — General flag for schools Kyle cannot apply to. Default `1` (eligible).
+- **`carnegie_class`** — R1/R2/null. European schools and Babson use null (not the string "N/A").
+- **Soft Launch** — Job board filtered to rank ≤ 10 + eligible=1. Fall 2026 plan.
+- **Full Search** — All eligible, non-city-excluded schools.
+- **Pairwise engine** — Memoized merge sort. State = list of `(a_id, b_id, winner_id)` tuples in DB. Resumable by replaying comparisons.
 
-**Algorithm**: Async merge sort — the `merge()` step pauses at each comparison and returns a Promise that resolves when the user clicks a choice button. This drives the entire UI interaction loop.
+### Implementation Status (as of 2026-04-27)
+All 16 tasks complete. Engine is live.
 
-**State**: Minimal — the enhanced version tracks `filterSelections`, a `completedTiers` Set, and `allRankedSchools[]` for cumulative cross-tier results.
+| Task | Status |
+|------|--------|
+| 1–16: All tasks | ✅ Done |
 
-**Flow (enhanced version)**:
-1. User selects location + tier filters → `startComparisons()`
-2. `mergeSort()` recursively splits and merges, calling `compare()` at each merge step
-3. `compare()` renders two school cards and waits for a click
-4. After all comparisons, `displayResults()` shows ranking and offers next-tier selection
+**Live setup:**
+- DB seeded: `~/Dropbox/job-market/rankings.db`
+- Flask server: running via LaunchAgent (auto-starts on login), `localhost:5050`
+- Daily sync: LaunchAgent fires at 8am, runs `sync.py` (Google Sheet + school websites + AOM)
+- AOM credentials: need `job-market-engine/.env` with `AOM_USERNAME` and `AOM_PASSWORD`
 
-## School Data
+---
 
-50 US schools (across 4 tiers: Elite top-7, Top 8–20, Strong 21–35, Solid 36–50) + 10 European schools. Tier boundaries and school assignments are hardcoded in the `allSchools` array.
+## Legacy HTML Ranker
+
+- `business_school_ranker_enhanced.html` — most feature-complete (tier/region filtering, pairwise)
+- `business_school_ranker.html` — basic single-flow version
+- `*_1.html` — earlier backup variants
+
+These are superseded by the engine but kept as reference for the pairwise UI pattern.
+
+---
+
+## Specs & Plans
+- `docs/superpowers/specs/2026-04-07-job-market-ranking-engine-design.md`
+- `docs/superpowers/plans/2026-04-07-job-market-ranking-engine.md`

@@ -17,12 +17,13 @@ def create_app(db_path: str = None) -> Flask:
     @app.context_processor
     def inject_globals():
         from datetime import date, timedelta
-        count = len(models.get_job_postings(db_path, mode='full'))
+        triage_counts = models.get_triage_counts(db_path)
         soon = (date.today() + timedelta(days=60)).isoformat()
         return dict(
-            posting_count=count if count else None,
+            posting_count=triage_counts.get('needs_decision') or None,
             last_sync=models.get_last_sync_time(db_path),
             deadline_soon=soon,
+            triage_counts=triage_counts,
         )
 
     @app.route('/')
@@ -40,9 +41,11 @@ def create_app(db_path: str = None) -> Flask:
 
     @app.route('/jobs')
     def jobs():
-        mode = request.args.get('mode', 'soft')
-        postings = models.get_job_postings(db_path, mode=mode)
-        return render_template('jobs.html', postings=postings, mode=mode)
+        all_postings = models.get_job_postings(db_path, mode='all')
+        groups = {k: [] for k in ('needs_decision', 'applying', 'strategic', 'maybe', 'skip')}
+        for p in all_postings:
+            groups.setdefault(p.get('triage_decision') or 'needs_decision', []).append(p)
+        return render_template('jobs.html', groups=groups, total=len(all_postings))
 
     @app.route('/cities')
     def cities():
@@ -119,6 +122,12 @@ def _register_api(app: Flask, db_path: str) -> None:
     def api_job_status(posting_id):
         data = request.get_json()
         models.update_posting_status(db_path, posting_id, data['status'])
+        return jsonify({'status': 'ok'})
+
+    @app.route('/api/jobs/<int:posting_id>/triage', methods=['POST'])
+    def api_job_triage(posting_id):
+        data = request.get_json()
+        models.update_posting_triage(db_path, posting_id, data['decision'])
         return jsonify({'status': 'ok'})
 
     @app.route('/api/jobs/<int:posting_id>/notes', methods=['POST'])
